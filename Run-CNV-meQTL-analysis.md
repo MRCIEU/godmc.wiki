@@ -1,3 +1,5 @@
+**Under development**
+
 We have now performed the standard meQTL analysis and the variance-meQTL analysis. We will now perform a CNV-meQTL analysis, whereby we are testing for associations between genetic copy number variants and methylation levels. 
 
 **WARNING** Several cohorts have analysed this script but ended with huge results files. We need to look at this in more depth and recommend to wait with running this script. Please don't upload these huge files on the sftp.
