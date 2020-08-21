@@ -1,3 +1,5 @@
+**Under development**
+
 To perform the predicted smoking GWAS on all samples:
 
     ./10-gwas_smoking.sh 1
