@@ -26,16 +26,57 @@ do
        
     qctool -g filteredchr${i}.bgen -s filtered.sample -snp-stats data_chr${i}.snp-stats
     
-    # Filter SNP-stats file on MAF>0.01 and info score>0.8
-    # Assumes column 15 is the MAF
-    # Assumes columns 19 is the info score
-    
-awk '$14>0.01 && $17>0.8 {print $2,$14,$17}' <data_chr${i}.snp-stats > data_chr${i}.info
-awk '{print $1}' < high_quality_SNPs_chr${i}.txt
-
 # Now extract the best guess data from the bgen files, variants with a "." will be recoded to chr:pos_allele1_allele2.
 
-    plink2 --bgen filteredchr${i}.bgen --sample filtered.sample --set-all-var-ids @:#_\$1_\$2 --make-bed --out data_chr${i}_filtered --hard-call-threshold 0.499999 --extract high_quality_SNPs_chr${i}.txt
+    plink1.90 --bgen filteredchr${i}.bgen snpid-chr --sample filtered.sample --set-missing-var-ids @:#\$1,\$2 --make-bed --out data_chr${i}_filtered --hard-call-threshold 0.499999
+    
+    # Rename the SNP IDs if necessary to avoid possible duplicates
+    
+    cp data_chr${i}_filtered.bim data_chr${i}_filtered.bim.orig
+    awk '{
+        if (($5 == "A" || $5 == "T" || $5 == "C" || $5=="G") &&  ($6 == "A" || $6 == "T" || $6 == "C" || $6=="G")) 
+            print $1, "chr"$1":"$4":SNP", $3, $4, $5, $6;
+    else 
+        print $1, "chr"$1":"$4":INDEL", $3, $4, $5, $6;
+   }' data_chr${i}_filtered.bim.orig > data_chr${i}_filtered.bim
+    
+    # For simplicity remove any duplicates
+
+    cp data_chr${i}_filtered.bim data_chr${i}_filtered.bim.orig2
+    awk '{
+        if (++dup[$2] > 1) { 
+            print $1, $2".duplicate."dup[$2], $3, $4, $5, $6 
+        } else { 
+            print $0 }
+    }' data_chr${i}_filtered.bim.orig2 > data_chr${i}_filtered.bim
+    grep "duplicate" data_chr${i}_filtered.bim | awk '{ print $2 }' > duplicates.chr${i}.txt
+    
+    plink1.90 --bfile data_chr${i}_filtered --exclude duplicates.chr${i}.txt --make-bed --out data_chr${i}_filtered
+
+
+# Relabel the SNP IDs and extract relevant columns in the snp-stats file
+    # Assumes column 4 is the position
+    # Assumes columns 5 and 6 are the allele names
+    # Assumes column 15 is the MAF
+    # Assumes columns 19 is the info score
+
+awk -v chr=$i '{
+        if (($5 == "A" || $5 == "T" || $5 == "C" || $5=="G") &&  ($6 == "A" || $6 == "T" || $6 == "C" || $6=="G")) 
+            print "chr"chr":"$4":SNP", $15, $19;
+        else 
+            print "chr"chr":"$4":INDEL", $15, $19;
+    }' data_chr${i}.snp-stats > data_chr${i}.info
+
+    # Remove duplicates from snp-stats
+cp data_chr${i}.info data_chr${i}.info.orig
+awk '{
+        if (++dup[$1] > 1) {
+            print $1".duplicate."dup[$1], $2, $3
+        } else {
+            print $0 }
+}' data_chr${i}.info.orig > data_chr${i}.info
+    fgrep -v -w -f duplicates.chr${i}.txt <data_chr${i}.info >chr${i}_filtered.info
+done
     
 # Merge them into one dataset
 
